@@ -225,6 +225,16 @@ app.post('/api/jobs/:jobId/offers', requireAuth, async (req, res) => {
   const total_price = parseFloat(labor_cost) + parseFloat(parts_cost || 0);
 
   try {
+    // Check if expert is verified
+    const userCheck = await query(`SELECT is_verified FROM users WHERE firebase_uid = $1`, [expertId]);
+    
+    // --- LOGGING ADDED HERE ---
+    console.log("VERIFICATION CHECK - Expert ID:", expertId, "DB Result:", userCheck.rows[0]);
+
+    if (!userCheck.rows[0] || !userCheck.rows[0].is_verified) {
+      return res.status(403).json({ error: 'Your account is pending admin verification. You cannot bid yet.' });
+    }
+
     const result = await query(
       `INSERT INTO offers (job_id, expert_id, labor_cost, parts_cost, total_price, note)
        VALUES ($1, $2, $3, $4, $5, $6) RETURNING *`,
@@ -324,13 +334,11 @@ app.post('/api/jobs/:jobId/reviews', requireAuth, async (req, res) => {
 });
 
 // ==========================================
-// START SERVER
+// ADMIN ROUTES
 // ==========================================
-const PORT = process.env.PORT || 3000;
-// ADMIN: Get all pending experts
+
+// Get all pending experts
 app.get('/api/admin/pending-experts', requireAuth, async (req, res) => {
-  // Note: In a real app, you would check if req.user.uid is an admin.
-  // For this practice app, any logged-in user hitting this route can see it.
   try {
     const result = await query(
       `SELECT firebase_uid, name, email, qualification, experience_years, service_area 
@@ -343,7 +351,7 @@ app.get('/api/admin/pending-experts', requireAuth, async (req, res) => {
   }
 });
 
-// ADMIN: Approve an expert
+// Approve an expert
 app.post('/api/admin/approve-expert/:expertId', requireAuth, async (req, res) => {
   try {
     await query(`UPDATE users SET is_verified = TRUE WHERE firebase_uid = $1`, [req.params.expertId]);
@@ -353,6 +361,11 @@ app.post('/api/admin/approve-expert/:expertId', requireAuth, async (req, res) =>
     res.status(500).json({ error: 'Failed to approve expert' });
   }
 });
+
+// ==========================================
+// START SERVER
+// ==========================================
+const PORT = process.env.PORT || 3000;
 app.listen(PORT, () => {
   console.log(`🚀 Fixit API running on port ${PORT}`);
 });
