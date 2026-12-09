@@ -225,13 +225,9 @@ app.post('/api/jobs/:jobId/offers', requireAuth, async (req, res) => {
   const total_price = parseFloat(labor_cost) + parseFloat(parts_cost || 0);
 
   try {
-    // Check if expert is verified
-    const userCheck = await query(`SELECT is_verified FROM users WHERE firebase_uid = $1`, [expertId]);
+    const userCheck = await query(`SELECT is_verified::boolean as is_verified FROM users WHERE firebase_uid = $1`, [expertId]);
     
-    // --- LOGGING ADDED HERE ---
-    console.log("VERIFICATION CHECK - Expert ID:", expertId, "DB Result:", userCheck.rows[0]);
-
-    if (!userCheck.rows[0] || !userCheck.rows[0].is_verified) {
+    if (!userCheck.rows[0] || userCheck.rows[0].is_verified === false) {
       return res.status(403).json({ error: 'Your account is pending admin verification. You cannot bid yet.' });
     }
 
@@ -337,9 +333,14 @@ app.post('/api/jobs/:jobId/reviews', requireAuth, async (req, res) => {
 // ADMIN ROUTES
 // ==========================================
 
-// Get all pending experts
+// Get all pending experts (ADMIN ONLY)
 app.get('/api/admin/pending-experts', requireAuth, async (req, res) => {
   try {
+    const adminCheck = await query(`SELECT is_admin FROM users WHERE firebase_uid = $1`, [req.user.uid]);
+    if (!adminCheck.rows[0] || adminCheck.rows[0].is_admin === false) {
+      return res.status(403).json({ error: 'Access Denied: You are not an admin.' });
+    }
+
     const result = await query(
       `SELECT firebase_uid, name, email, qualification, experience_years, service_area 
        FROM users WHERE role = 'expert' AND is_verified = FALSE`
@@ -351,9 +352,14 @@ app.get('/api/admin/pending-experts', requireAuth, async (req, res) => {
   }
 });
 
-// Approve an expert
+// Approve an expert (ADMIN ONLY)
 app.post('/api/admin/approve-expert/:expertId', requireAuth, async (req, res) => {
   try {
+    const adminCheck = await query(`SELECT is_admin FROM users WHERE firebase_uid = $1`, [req.user.uid]);
+    if (!adminCheck.rows[0] || adminCheck.rows[0].is_admin === false) {
+      return res.status(403).json({ error: 'Access Denied: You are not an admin.' });
+    }
+
     await query(`UPDATE users SET is_verified = TRUE WHERE firebase_uid = $1`, [req.params.expertId]);
     res.json({ message: 'Expert approved successfully' });
   } catch (error) {
