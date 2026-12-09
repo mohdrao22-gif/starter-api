@@ -58,7 +58,8 @@ export const requireAuth = async (req, res, next) => {
 
     next();
   } catch (error) {
-    console.error("Auth Error:", error.message);
+    // Print the FULL error object, not just the message
+    console.error("Auth Error:", error); 
     return res.status(401).json({ error: 'Unauthorized: Invalid token' });
   }
 };
