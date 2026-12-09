@@ -327,6 +327,32 @@ app.post('/api/jobs/:jobId/reviews', requireAuth, async (req, res) => {
 // START SERVER
 // ==========================================
 const PORT = process.env.PORT || 3000;
+// ADMIN: Get all pending experts
+app.get('/api/admin/pending-experts', requireAuth, async (req, res) => {
+  // Note: In a real app, you would check if req.user.uid is an admin.
+  // For this practice app, any logged-in user hitting this route can see it.
+  try {
+    const result = await query(
+      `SELECT firebase_uid, name, email, qualification, experience_years, service_area 
+       FROM users WHERE role = 'expert' AND is_verified = FALSE`
+    );
+    res.json(result.rows);
+  } catch (error) {
+    console.error('Fetch Pending Experts Error:', error);
+    res.status(500).json({ error: 'Failed to fetch pending experts' });
+  }
+});
+
+// ADMIN: Approve an expert
+app.post('/api/admin/approve-expert/:expertId', requireAuth, async (req, res) => {
+  try {
+    await query(`UPDATE users SET is_verified = TRUE WHERE firebase_uid = $1`, [req.params.expertId]);
+    res.json({ message: 'Expert approved successfully' });
+  } catch (error) {
+    console.error('Approve Expert Error:', error);
+    res.status(500).json({ error: 'Failed to approve expert' });
+  }
+});
 app.listen(PORT, () => {
   console.log(`🚀 Fixit API running on port ${PORT}`);
 });
